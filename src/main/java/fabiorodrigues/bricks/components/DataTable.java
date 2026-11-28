@@ -42,6 +42,45 @@ import java.util.stream.Collectors;
  */
 public class DataTable<T> implements Component {
 
+    /**
+     * Estratégia de pesquisa fornecida pelo utilizador, para substituir a pesquisa
+     * por substring embutida (ex.: ligar um algoritmo de busca próprio).
+     *
+     * @param <T> o tipo dos itens da tabela
+     */
+    @FunctionalInterface
+    public interface TableSearch<T> {
+        /**
+         * Localiza as linhas que correspondem à pesquisa.
+         *
+         * @param rows  linhas candidatas, na ordem atual da tabela
+         * @param query texto introduzido no campo de pesquisa (nunca vazio)
+         * @return índices (em {@code rows}) das linhas correspondentes; vazio se nenhuma
+         */
+        List<Integer> find(List<T> rows, String query);
+    }
+
+    /**
+     * Estratégia de ordenação fornecida pelo utilizador, para substituir o
+     * {@code List.sort} embutido (ex.: ligar um algoritmo de ordenação próprio).
+     *
+     * @param <T> o tipo dos itens da tabela
+     */
+    @FunctionalInterface
+    public interface TableSort<T> {
+        /**
+         * Ordena as linhas segundo o comparador dado.
+         *
+         * <p>O comparador já reflete a coluna ativa e o sentido asc/desc — o
+         * algoritmo deve limitar-se a reordenar usando {@code cmp.compare(a, b)}.</p>
+         *
+         * @param rows linhas a ordenar
+         * @param cmp  comparador de duas linhas (negativo = {@code a} antes de {@code b})
+         * @return nova lista ordenada (pode ser a mesma instância se ordenada in-place)
+         */
+        List<T> sort(List<T> rows, Comparator<T> cmp);
+    }
+
     // ── estado partilhado com os subcomponentes ───────────────────────────────────
 
     static class DataTableState<T> {
@@ -56,38 +95,75 @@ public class DataTable<T> implements Component {
         /** Botões da toolbar com REQUIRES_SELECTION, atualizados diretamente em cada refresh. */
         final List<javafx.scene.control.Button> selectionDependentBtns = new ArrayList<>();
         Runnable onRefresh;
+        /** Pesquisa fornecida pelo utilizador; {@code null} usa a pesquisa por substring. */
+        TableSearch<T> customSearch;
+        /** Ordenação fornecida pelo utilizador; {@code null} usa {@code List.sort}. */
+        TableSort<T> customSort;
 
         record ActionDef(String label, Runnable action, SelectionMode mode) {}
 
         List<T> getFilteredAndSorted() {
             List<T> result = new ArrayList<>(items);
             if (!searchQuery.isEmpty()) {
-                String query = searchQuery.toLowerCase();
-                result = result.stream()
-                        .filter(item -> columnVisible.entrySet().stream()
-                                .filter(Map.Entry::getValue)
-                                .map(Map.Entry::getKey)
-                                .anyMatch(col -> {
-                                    try {
-                                        String val = col.getValueFunction().apply(item);
-                                        return val != null && val.toLowerCase().contains(query);
-                                    } catch (Exception e) {
-                                        return false;
-                                    }
-                                }))
-                        .collect(Collectors.toList());
+                result = customSearch != null
+                        ? applyCustomSearch(result)
+                        : applyDefaultSearch(result);
             }
             if (sortColumn != null) {
-                final boolean asc = sortAscending;
-                result.sort((a, b) -> {
-                    String va = sortColumn.getValueFunction().apply(a);
-                    String vb = sortColumn.getValueFunction().apply(b);
-                    if (va == null) va = "";
-                    if (vb == null) vb = "";
-                    return asc ? va.compareToIgnoreCase(vb) : vb.compareToIgnoreCase(va);
-                });
+                Comparator<T> cmp = columnComparator();
+                result = customSort != null
+                        ? new ArrayList<>(customSort.sort(result, cmp))
+                        : sortedWithDefault(result, cmp);
             }
             return result;
+        }
+
+        /** Filtra pela pesquisa do utilizador, mapeando os índices devolvidos para linhas. */
+        private List<T> applyCustomSearch(List<T> rows) {
+            List<Integer> indices = customSearch.find(rows, searchQuery);
+            if (indices == null || indices.isEmpty()) return new ArrayList<>();
+            List<T> matched = new ArrayList<>(indices.size());
+            for (int i : indices) {
+                if (i >= 0 && i < rows.size()) matched.add(rows.get(i));
+            }
+            return matched;
+        }
+
+        /** Pesquisa por substring (ignora maiúsculas) sobre as colunas visíveis. */
+        private List<T> applyDefaultSearch(List<T> rows) {
+            String query = searchQuery.toLowerCase();
+            return rows.stream()
+                    .filter(item -> columnVisible.entrySet().stream()
+                            .filter(Map.Entry::getValue)
+                            .map(Map.Entry::getKey)
+                            .anyMatch(col -> {
+                                try {
+                                    String val = col.getValueFunction().apply(item);
+                                    return val != null && val.toLowerCase().contains(query);
+                                } catch (Exception e) {
+                                    return false;
+                                }
+                            }))
+                    .collect(Collectors.toList());
+        }
+
+        /** Comparador de linhas pela coluna ativa, já com o sentido asc/desc aplicado. */
+        private Comparator<T> columnComparator() {
+            final boolean asc = sortAscending;
+            final DataTableColumn<T> col = sortColumn;
+            return (a, b) -> {
+                String va = col.getValueFunction().apply(a);
+                String vb = col.getValueFunction().apply(b);
+                if (va == null) va = "";
+                if (vb == null) vb = "";
+                int c = va.compareToIgnoreCase(vb);
+                return asc ? c : -c;
+            };
+        }
+
+        private List<T> sortedWithDefault(List<T> rows, Comparator<T> cmp) {
+            rows.sort(cmp);
+            return rows;
         }
 
         List<T> getPageItems(List<T> all) {
@@ -113,6 +189,8 @@ public class DataTable<T> implements Component {
     private int pageSize = 20;
     private DataTableColumn<T> lastColumn;
     private Modifier modifier;
+    private TableSearch<T> customSearch;
+    private TableSort<T> customSort;
 
     // Estado persistente — sobrevive a re-renders da app, mantém seleção e página atual
     private final DataTableState<T> state = new DataTableState<>();
@@ -141,9 +219,40 @@ public class DataTable<T> implements Component {
         return this;
     }
 
-    /** Ativa o campo de pesquisa na toolbar. */
+    /** Ativa o campo de pesquisa na toolbar com a pesquisa por substring embutida. */
     public DataTable<T> searchable() {
         this.searchable = true;
+        return this;
+    }
+
+    /**
+     * Ativa o campo de pesquisa na toolbar usando uma estratégia própria.
+     *
+     * <p>A {@code search} recebe as linhas na ordem atual e o texto pesquisado e
+     * devolve os índices das linhas correspondentes — permite ligar um algoritmo
+     * de busca próprio em vez do {@code String.contains} embutido.</p>
+     *
+     * @param search estratégia de pesquisa
+     * @return este componente para encadeamento
+     */
+    public DataTable<T> searchable(TableSearch<T> search) {
+        this.searchable = true;
+        this.customSearch = search;
+        return this;
+    }
+
+    /**
+     * Define uma estratégia de ordenação própria, usada ao ordenar por uma coluna.
+     *
+     * <p>Substitui o {@code List.sort} embutido — permite ligar um algoritmo de
+     * ordenação próprio. O comparador recebido já reflete a coluna ativa e o
+     * sentido ascendente/descendente.</p>
+     *
+     * @param sort estratégia de ordenação
+     * @return este componente para encadeamento
+     */
+    public DataTable<T> sortWith(TableSort<T> sort) {
+        this.customSort = sort;
         return this;
     }
 
@@ -294,6 +403,36 @@ public class DataTable<T> implements Component {
         return Collections.unmodifiableSet(state.selectedItems);
     }
 
+    /**
+     * Indica se a tabela está atualmente ordenada por alguma coluna.
+     *
+     * <p>Útil para condicionar uma pesquisa que exige dados ordenados (ex.: busca
+     * binária): só a permitir quando {@code true} e sobre {@link #getSortColumnName()}.</p>
+     *
+     * @return {@code true} se houver coluna de ordenação ativa
+     */
+    public boolean isSorted() {
+        return state.sortColumn != null;
+    }
+
+    /**
+     * Devolve o nome da coluna pela qual a tabela está ordenada.
+     *
+     * @return nome da coluna de ordenação, ou {@code null} se não estiver ordenada
+     */
+    public String getSortColumnName() {
+        return state.sortColumn != null ? state.sortColumn.getName() : null;
+    }
+
+    /**
+     * Indica se a ordenação ativa é ascendente.
+     *
+     * @return {@code true} se ascendente (ou se não houver ordenação ativa)
+     */
+    public boolean isSortAscending() {
+        return state.sortAscending;
+    }
+
     // ── render — só orquestra subcomponentes ──────────────────────────────────────
 
     @Override
@@ -301,6 +440,8 @@ public class DataTable<T> implements Component {
         // Atualiza o estado persistente com a configuração atual
         state.items = this.items;
         state.pageSize = this.pageSize;
+        state.customSearch = this.customSearch;
+        state.customSort = this.customSort;
         for (DataTableColumn<T> col : columns) {
             state.columnVisible.putIfAbsent(col, true);
         }
