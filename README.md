@@ -562,6 +562,7 @@ new Column()
 | ----------- | ------------------------------------- |
 | `Text`      | Texto estático                        |
 | `TextField` | Campo de texto (simples ou multiline) |
+| `PasswordField` | Campo de password (texto mascarado) |
 | `Button`    | Botão clicável                        |
 | `Checkbox`  | Caixa de seleção                      |
 | `Dropdown`  | Lista de seleção                      |
@@ -572,6 +573,11 @@ new Column()
 new TextField()
     .placeholder("Escreve algo...")
     .bindTo(texto)
+
+new PasswordField()
+    .label("Password:")
+    .revealable()          // botão com olho para mostrar/esconder
+    .bindTo(password)
 
 new Checkbox()
     .label("Aceito os termos")

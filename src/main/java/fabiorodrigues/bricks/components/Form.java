@@ -136,9 +136,11 @@ public class Form implements Component {
     private List<ValidatedState<?>> collectStates() {
         List<ValidatedState<?>> states = new ArrayList<>(explicitStates);
         for (Component field : fields) {
-            if (field instanceof TextField tf && tf.getValidatedState() != null
-                && !states.contains(tf.getValidatedState())) {
-                states.add(tf.getValidatedState());
+            ValidatedState<?> vs = null;
+            if (field instanceof TextField tf) vs = tf.getValidatedState();
+            else if (field instanceof PasswordField pf) vs = pf.getValidatedState();
+            if (vs != null && !states.contains(vs)) {
+                states.add(vs);
             }
         }
         return states;

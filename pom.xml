@@ -3,11 +3,11 @@
     xmlns="http://maven.apache.org/POM/4.0.0"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd"
->
+    >
     <modelVersion>4.0.0</modelVersion>
     <groupId>com.github.fabiorodrigues0</groupId>
     <artifactId>bricks</artifactId>
-    <version>0.8.2</version>
+    <version>0.8.3</version>
     <packaging>jar</packaging>
     <properties>
         <maven.compiler.source>17</maven.compiler.source>
@@ -42,7 +42,7 @@
             <scope>runtime</scope>
         </dependency>
         <!-- PDFBox — opcional, so necessario para leitura de PDF via FileReader.
-             Scope provided: quem usa .onPdf() adiciona ao seu projeto. -->
+        Scope provided: quem usa .onPdf() adiciona ao seu projeto. -->
         <dependency>
             <groupId>org.apache.pdfbox</groupId>
             <artifactId>pdfbox</artifactId>
@@ -56,7 +56,7 @@
             <scope>test</scope>
         </dependency>
         <!-- Driver SQL Server — so para testes de integracao. As apps adicionam o seu
-             (runtimeOnly "com.microsoft.sqlserver:mssql-jdbc:<versao>.jre11"). -->
+        (runtimeOnly "com.microsoft.sqlserver:mssql-jdbc:<versao>.jre11"). -->
         <dependency>
             <groupId>com.microsoft.sqlserver</groupId>
             <artifactId>mssql-jdbc</artifactId>
@@ -119,25 +119,25 @@
                     <windowtitle>Bricks ${project.version} — API</windowtitle>
                     <doctitle>Bricks ${project.version} — Documentação da API</doctitle>
                     <header><![CDATA[<strong>Bricks ${project.version}</strong>]]></header>
-                    <charset>UTF-8</charset>
-                    <encoding>UTF-8</encoding>
-                    <docencoding>UTF-8</docencoding>
-                    <notimestamp>true</notimestamp>
-                    <detectJavaApiLink>false</detectJavaApiLink>
-                    <detectLinks>false</detectLinks>
-                    <links>
-                        <link>https://docs.oracle.com/en/java/javase/17/docs/api/</link>
-                    </links>
-                </configuration>
-                <executions>
-                    <execution>
-                        <id>attach-javadocs</id>
-                        <goals>
-                            <goal>jar</goal>
-                        </goals>
-                    </execution>
-                </executions>
-            </plugin>
-        </plugins>
-    </build>
+                <charset>UTF-8</charset>
+                <encoding>UTF-8</encoding>
+                <docencoding>UTF-8</docencoding>
+                <notimestamp>true</notimestamp>
+                <detectJavaApiLink>false</detectJavaApiLink>
+                <detectLinks>false</detectLinks>
+                <links>
+                    <link>https://docs.oracle.com/en/java/javase/17/docs/api/</link>
+                </links>
+            </configuration>
+            <executions>
+                <execution>
+                    <id>attach-javadocs</id>
+                    <goals>
+                        <goal>jar</goal>
+                    </goals>
+                </execution>
+            </executions>
+        </plugin>
+    </plugins>
+</build>
 </project>
