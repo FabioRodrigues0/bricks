@@ -48,7 +48,6 @@ public abstract class BricksApplication extends Application {
 
     private StackPane container;
     private String title = "Bricks App";
-    private final List<State<?>> states = new ArrayList<>();
     private final List<Runnable> rerenderListeners = new ArrayList<>();
     private BricksTheme theme = BricksTheme.material();
     private Scene scene;
@@ -149,10 +148,6 @@ public abstract class BricksApplication extends Application {
 
         container = new StackPane();
         rerender();
-
-        for (State<?> s : states) {
-            s.addListener(() -> Platform.runLater(this::rerender));
-        }
 
         scene = new Scene(container, width, height);
         applyThemeToScene(scene);
@@ -284,7 +279,7 @@ public abstract class BricksApplication extends Application {
      */
     protected <T> State<T> state(T initial) {
         State<T> s = new State<>(initial);
-        states.add(s);
+        s.addListener(() -> Platform.runLater(this::rerender));
         return s;
     }
 
@@ -302,7 +297,7 @@ public abstract class BricksApplication extends Application {
      */
     protected <T> ValidatedState<T> validatedState(T initial) {
         ValidatedState<T> vs = new ValidatedState<>(initial);
-        states.add(vs);
+        vs.addListener(() -> Platform.runLater(this::rerender));
         return vs;
     }
 

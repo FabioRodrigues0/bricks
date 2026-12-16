@@ -33,9 +33,8 @@ public abstract class BricksScene {
     }
 
     /**
-     * Cria um State LOCAL a esta scene.
-     * Nao esta ligado ao sistema de re-render da app —
-     * para re-render usar os states da app ou chamar app.rerender() manualmente.
+     * Cria um State LOCAL a esta scene, ligado ao re-render da app.
+     * Quando o valor muda, a UI atualiza automaticamente.
      * Reset quando a scene e recriada.
      *
      * @param initial o valor inicial
@@ -43,7 +42,9 @@ public abstract class BricksScene {
      * @return o estado criado
      */
     protected <T> State<T> state(T initial) {
-        return new State<>(initial);
+        State<T> s = new State<>(initial);
+        s.addListener(() -> javafx.application.Platform.runLater(app::rerender));
+        return s;
     }
 
     /**
